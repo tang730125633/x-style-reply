@@ -33,11 +33,11 @@ const X_SFT_PATH = process.env.X_SFT_PATH
   : path.join(DATA_DIR, "x_reply_sft.jsonl");
 
 const ANGLE_HINTS = {
-  default: "像刷到朋友推文随手友好接茬：2～3句自然热络的活人口语，温和带点轻松幽默，绝不尖锐攻击或阴阳怪气。",
-  sharp: "带点幽默吐槽或直指槽点，说话直接有网感、有情绪张力，但不做无端人身攻击。",
-  add: "顺着原帖共鸣或给一句实在的经验/建议，友好自然，像平时跟哥们聊天一样。",
-  question: "顺着原帖随口抛一个自然追问，简短礼貌接地气，方便接着聊。",
-  shortlines: "空行短句风格：一句话就是一段，每行之间空一行，不用任何标点，每行不超过10字，2～4行。",
+  default: "像真人刷推随口接一句大白话，平实随性、懒散接地气，不吹捧不客套。",
+  sharp: "直指槽点随口吐槽一句，接地气带点网感，别写长篇大道理。",
+  add: "顺着原帖随口补一句实在想法或经验，大白话、别像老师讲课。",
+  question: "顺着原帖随口反问一句你真好奇的点，简短直接。",
+  shortlines: "极简短句：每行不超过 8 个字，总共 2～3 行，说完就停。",
 };
 
 let indexCache = null;
@@ -170,7 +170,7 @@ function enforceShortLines(raw) {
       merged.push(l);
     }
   }
-  return merged.slice(0, 5).join("\n\n");
+  return merged.slice(0, 3).join("\n\n");
 }
 
 function sanitizePII(text) {
@@ -227,48 +227,48 @@ async function handleGenerate(body) {
 
   const t0 = Date.now();
   const examples = await retrieveExamples(tweetText, isShortLines ? "shortlines" : "twitter", angle, isShortLines ? 2 : 3);
+  // Pre-format retrieved examples into the EXACT blank-line no-punctuation style so instructions & examples align 100%
   const exampleBlock = examples
-    .map((ex) => (ex.context && !isShortLines ? `场景：${ex.context}\n回复：${ex.text}` : `---\n${ex.text}`))
+    .map((ex) => {
+      const formattedEx = enforceShortLines(ex.text);
+      return ex.context && !isShortLines ? `原帖：${ex.context.replace(/^回复推文：/, "")}\n回复：\n${formattedEx}` : `---\n${formattedEx}`;
+    })
     .join("\n\n");
 
   const emojiRule = withEmoji
-    ? "- 在句尾或情绪处自然加 1 个活人常用表情（如 😂 😅 😭 👍 🤝 👀 🔥 🙏），严禁堆砌 ✨🚀💡🎯💸 这类 AI/营销号表情"
+    ? "- 最多在最后一行末尾顺手带 1 个克制的表情（只允许 😂 😅 👀 🤔 😭 🤡 之一），禁用 👏🎉✨🚀💡🔥💪 等客服/夸夸表情"
     : "- 不要使用任何 emoji 表情符号";
 
   const systemPrompt = isShortLines
     ? [
-        "你是用户在 X (Twitter) 上的空行短句风格起草助手。只输出最终正文，不加任何解释。",
-        "- 一句话就是一段，每行之间必须空一行",
-        "- 不用逗号，不用任何标点符号",
-        "- 每行严格不超过 10 个字，总共 2 到 4 行",
+        "你是用户在 X 上的极简短句回复助手。只输出最终正文，不加任何解释。",
+        "- 每行不超过 8 个字，总共只写 2～3 行，每行之间空一行，不用任何标点符号",
         emojiRule,
-        "- 口语直给，禁用 AI 腔和营销号金句",
+        "- 说大白话，严禁格言金句和 AI 夸夸腔",
         "",
-        "风格参考范例（只学节奏与空行断句，不照抄内容）：",
+        "风格参考范例（只学极短节奏，不照抄内容）：",
         exampleBlock || "---\n顺手的留一两个\n\n剩下的全忽略",
       ].join("\n")
     : [
-        "你是用户在 X (Twitter) 上的真实活人风格回复起草助手。只输出最终可直接发送的 1 条简短回复正文，不加任何解释或引号。",
+        "你是用户在 X 上刷推随手回复的分身。只输出最终可直接发送的极短正文，不加任何解释或引号。",
         "",
-        "用户的真实说话特点：",
-        "- 2～4 句极简短句，每句单独一行，行与行之间空一行，不用任何标点符号（无逗号句号问号叹号）",
-        angle === "sharp"
-          ? "- 语气直接有网感、带点吐槽和幽默感，可以稍微犀利但别无端骂人"
-          : "- 语气友好、热络、接地气、略带轻松幽默（可用“哎”“哎呀”“哈哈”“确实”等自然口语，不要带脏话或过度攻击性）",
+        "硬性要求：",
+        "- **必须极短**：总共只写 10～25 个字，拆成 2～3 行短句，每行之间空一行，不用任何标点符号",
+        "- **说真人大白话**：像瘫在椅子上刷手机随手打出来的一句话，随性、直接、有一点点懒散或吐槽感",
+        "- **严禁 AI 味与夸夸腔**：严禁出现“太牛啦”“恭喜”“解锁”“辛苦了”“必须庆祝”“继续冲”“确实如此”“深有同感”“非常有启发”“底层逻辑”“护城河”“值得”“建议”“我觉得你可以”",
         emojiRule,
-        "- 严禁 AI 腔：禁用“深有同感”“确实如此”“非常有启发”“底层逻辑”“护城河”“综上所述”“希望这对你有帮助”",
-        "- 绝不编造用户没经历过的具体私事，只学习下面范例的语气与说话方式",
-        "- 如果原帖是英文且明显适合英文回，可用简短自然英文；否则用中文",
+        "- 绝不编造具体私事，只学下面范例的短促口语节奏",
+        "- 原帖若是纯英文则用极简口语英文，否则用中文大白话",
         "",
         `本次角度：${ANGLE_HINTS[angle]}`,
         "",
-        "用户过往真实回复范例（只学活人口吻和节奏，绝不照抄原事实）：",
+        "用户真实短回复范例（注意长度有多短、语气多随性）：",
         exampleBlock,
       ].join("\n");
 
   let userPrompt = author ? `作者：${author}\n原帖：\n${tweetText}` : `原帖：\n${tweetText}`;
   if (avoidPrevious) {
-    userPrompt += `\n\n（请换一个完全不同的切入点重写，不要重复上一版：${avoidPrevious}）`;
+    userPrompt += `\n\n（换个完全不同的短句角度，不要重复：${avoidPrevious}）`;
   }
 
   const reqPayload = {
@@ -277,8 +277,8 @@ async function handleGenerate(body) {
       { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ],
-    temperature: avoidPrevious ? 0.92 : 0.78,
-    max_tokens: 160,
+    temperature: avoidPrevious ? 0.9 : 0.72,
+    max_tokens: 72,
   };
   if (DISABLE_REASONING) reqPayload.reasoning_effort = "none";
 
