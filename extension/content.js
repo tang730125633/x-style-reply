@@ -7,7 +7,7 @@
   try {
     chrome.storage.local.get(["defaultAngle", "defaultEmoji"], (res) => {
       // Only honor explicit non-empty saved angle; keep default gentle unless user picks it in popup
-      if (res?.defaultAngle && ["default", "sharp", "add", "question", "shortlines"].includes(res.defaultAngle)) {
+      if (res?.defaultAngle && ["default", "sharp", "add", "question", "flirt", "shortlines"].includes(res.defaultAngle)) {
         defaultAngle = res.defaultAngle;
       }
       if (typeof res?.defaultEmoji === "boolean") {
@@ -230,6 +230,7 @@
       ["add", "补充"],
       ["question", "提问"],
       ["sharp", "锐评"],
+      ["flirt", "暧昧"],
       ["shortlines", "空行短句"],
     ].forEach(([val, label]) => {
       const opt = document.createElement("option");
