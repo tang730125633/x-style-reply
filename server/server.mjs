@@ -225,9 +225,14 @@ async function handleGenerate(body) {
   const avoidPrevious = String(body.avoidPrevious || "").trim();
   const withEmoji = body.withEmoji !== false;
   const isShortLines = angle === "shortlines";
+  const isFlirt = angle === "flirt";
 
   const t0 = Date.now();
-  const examples = await retrieveExamples(tweetText, isShortLines ? "shortlines" : "twitter", angle, isShortLines ? 2 : 3);
+  const targetMode = isShortLines ? "shortlines" : isFlirt ? "flirt" : "twitter";
+  let examples = await retrieveExamples(tweetText, targetMode, angle, isShortLines ? 2 : 3);
+  if (examples.length === 0 && isFlirt) {
+    examples = await retrieveExamples(tweetText, "twitter", angle, 2);
+  }
   // Pre-format retrieved examples into the EXACT blank-line no-punctuation style so instructions & examples align 100%
   const exampleBlock = examples
     .map((ex) => {
@@ -261,7 +266,7 @@ async function handleGenerate(body) {
         "- **严禁 AI 味与夸夸腔**：严禁出现“太牛啦”“恭喜”“解锁”“辛苦了”“必须庆祝”“继续冲”“确实如此”“深有同感”“非常有启发”“底层逻辑”“护城河”“值得”“建议”“我觉得你可以”",
         ...(angle === "flirt"
           ? [
-              "- **轻暧昧分寸**：走「嘴贫、反差感、轻松装熟、带点小自恋」的幽默轻撩路子（例如“就喜欢看流量低的 / 好像专门拍给我看的”或“好吧我们复合吧 / 当时没发现这么好看”这种自带梗的俏皮感），严禁直白油腻地说“陪你嘛”“宝贝”“偷走我的心”",
+              "- **土味情话 / 谐音轻撩玩法**：优先抓住原帖里的关键词（如吃面、咖啡、熬夜、摸鱼、看书、拍照、流量等）顺手接一句短小精悍的谐音梗土味情话，或用嘴贫反差感轻撩，2～3 行说完就收尾，轻松好玩",
             ]
           : []),
         emojiRule,
@@ -324,6 +329,7 @@ async function handleSaveSample(body) {
   const rawReply = String(body.replyText || "").trim();
   const angle = String(body.angle || "default").trim();
   const isShortLines = angle === "shortlines";
+  const isFlirt = angle === "flirt";
 
   if (dedupKey(rawReply).length < 4) {
     return { status: 400, payload: { ok: false, error: "回复内容太短，至少 4 个有效字再入库" } };
@@ -338,8 +344,8 @@ async function handleSaveSample(body) {
     return { status: 200, payload: { ok: true, duplicate: true, totalCorpus: corpus.length } };
   }
 
-  const mode = isShortLines ? "shortlines" : "twitter";
-  const prefix = isShortLines ? "sl" : "tw";
+  const mode = isShortLines ? "shortlines" : isFlirt ? "flirt" : "twitter";
+  const prefix = isShortLines ? "sl" : isFlirt ? "fl" : "tw";
   let maxNum = 0;
   for (const item of corpus) {
     const m = String(item.id || "").match(new RegExp(`^${prefix}_(\\d+)$`));
