@@ -1,0 +1,47 @@
+[
+  {
+    "id": "tw_01",
+    "mode": "twitter",
+    "audience": "public",
+    "intent": "x_reply_casual",
+    "tags": ["Twitter", "效率", "工具", "日常"],
+    "context": "回复推文：买了好多工具会员结果每天打开的还是那一个",
+    "text": "确实是这样\n\n折腾半天还是老伙计顺手 😂"
+  },
+  {
+    "id": "tw_02",
+    "mode": "twitter",
+    "audience": "public",
+    "intent": "x_reply_hype",
+    "tags": ["Twitter", "独立开发", "出海", "鼓励"],
+    "context": "回复推文：自己做的小产品终于拿到第一个付费用户了",
+    "text": "太牛了\n\n第一单最有成就感\n\n继续冲 🔥"
+  },
+  {
+    "id": "tw_03",
+    "mode": "twitter",
+    "audience": "public",
+    "intent": "x_reply_question",
+    "tags": ["Twitter", "开发", "提问", "互动"],
+    "context": "回复推文：把整个部署流程重构成脚本之后省了好多时间",
+    "text": "能自动化确实爽\n\n你这套脚本跑一轮大概多久 👀"
+  },
+  {
+    "id": "sl_01",
+    "mode": "shortlines",
+    "audience": "public",
+    "intent": "ai_tools",
+    "tags": ["空行短句", "AI工具", "效率"],
+    "context": "空行短句体：讨论AI工具太多追不过来",
+    "text": "工具不用全追\n\n顺手的留一两个\n\n剩下的全忽略\n\n省下时间干正事"
+  },
+  {
+    "id": "sl_02",
+    "mode": "shortlines",
+    "audience": "public",
+    "intent": "aesthetic_taste",
+    "tags": ["空行短句", "审美", "设计", "品味"],
+    "context": "空行短句体：讨论AI时代审美与简约克制的重要性",
+    "text": "代码谁都能生成\n\n审美真学不来\n\n少即是多\n\n顺眼一眼就懂"
+  }
+]

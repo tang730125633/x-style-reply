@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "X 风格回复助手 (Local RAG)",
+  "version": "1.0.0",
+  "description": "用本地 LM Studio + 个人风格向量库一键起草 X/Twitter 短句回复，并支持一键回流语料库。",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1:17890/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "X 风格回复助手",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

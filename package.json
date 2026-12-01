@@ -1,0 +1,29 @@
+{
+  "name": "x-style-reply",
+  "version": "1.0.0",
+  "description": "Local-first Chrome/Edge extension + lightweight RAG bridge server for drafting human-style X (Twitter) replies with LM Studio / OpenAI-compatible local LLMs.",
+  "type": "module",
+  "author": "tang730125633",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tang730125633/x-style-reply.git"
+  },
+  "scripts": {
+    "start": "node server/server.mjs",
+    "build-index": "node server/build-index.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "twitter",
+    "x",
+    "chrome-extension",
+    "lm-studio",
+    "local-llm",
+    "rag",
+    "style-transfer",
+    "lora-dataset"
+  ]
+}

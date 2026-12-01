@@ -1,0 +1,87 @@
+.x-style-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 4px 0;
+  padding: 5px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(113, 118, 123, 0.35);
+  background: rgba(29, 155, 240, 0.06);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.x-style-btn {
+  appearance: none;
+  border: 1px solid rgba(113, 118, 123, 0.45);
+  background: transparent;
+  color: inherit;
+  border-radius: 9999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.x-style-btn:hover:not(:disabled) {
+  background: rgba(29, 155, 240, 0.16);
+}
+
+.x-style-btn.is-active {
+  border-color: rgba(29, 155, 240, 0.65);
+  background: rgba(29, 155, 240, 0.14);
+}
+
+.x-style-btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.x-style-btn-primary {
+  background: #1d9bf0;
+  border-color: #1d9bf0;
+  color: #ffffff;
+}
+
+.x-style-btn-primary:hover:not(:disabled) {
+  background: #1a8cd8;
+}
+
+.x-style-select {
+  border: 1px solid rgba(113, 118, 123, 0.45);
+  background: transparent;
+  color: inherit;
+  border-radius: 9999px;
+  padding: 3px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  outline: none;
+}
+
+.x-style-select option {
+  background: #15202b;
+  color: #f7f9f9;
+}
+
+.x-style-status {
+  margin-left: auto;
+  font-size: 11px;
+  opacity: 0.85;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.x-style-status.is-error {
+  color: #f4212e;
+  opacity: 1;
+}
+
+.x-style-status.is-ok {
+  color: #00ba7c;
+  opacity: 1;
+}

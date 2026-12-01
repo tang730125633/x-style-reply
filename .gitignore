@@ -1,0 +1,16 @@
+# Personal corpus, embeddings, and exported SFT training pairs (never commit private user data)
+data/style_corpus.json
+data/style_index.json
+data/*.jsonl
+
+# Local overrides & environment files
+.env
+.env.*
+*.local.ps1
+*.local.cmd
+启动推文回复服务.cmd
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+node_modules/

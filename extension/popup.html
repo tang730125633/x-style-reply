@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>X 风格回复助手</title>
+  <style>
+    body {
+      width: 340px;
+      margin: 0;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f1419;
+      color: #e7e9ea;
+      font-size: 13px;
+    }
+    h1 {
+      font-size: 15px;
+      margin: 0 0 10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #2f3336;
+    }
+    .badge.ok { background: rgba(0, 186, 124, 0.2); color: #00ba7c; }
+    .badge.err { background: rgba(244, 33, 46, 0.2); color: #f4212e; }
+    .meta {
+      font-size: 12px;
+      color: #8b98a5;
+      margin-bottom: 12px;
+      line-height: 1.5;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      color: #8b98a5;
+      margin-bottom: 4px;
+    }
+    select, textarea {
+      width: 100%;
+      box-sizing: border-box;
+      background: #16181c;
+      color: #e7e9ea;
+      border: 1px solid #2f3336;
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 13px;
+      margin-bottom: 10px;
+      font-family: inherit;
+    }
+    .row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    button {
+      flex: 1;
+      border: none;
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: #1d9bf0; color: #fff; }
+    .btn-secondary { background: #2f3336; color: #e7e9ea; }
+    .out {
+      white-space: pre-wrap;
+      background: #16181c;
+      border: 1px solid #2f3336;
+      border-radius: 8px;
+      padding: 10px;
+      min-height: 60px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .tip {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #8b98a5;
+    }
+  </style>
+</head>
+<body>
+  <h1>
+    <span>✨ X 风格回复助手</span>
+    <span id="statusBadge" class="badge">检测中...</span>
+  </h1>
+  <div id="metaInfo" class="meta">正在连接 127.0.0.1:17890...</div>
+
+  <label for="defaultAngle">默认回复角度</label>
+  <select id="defaultAngle">
+    <option value="default">默认（真实活人口语）</option>
+    <option value="sharp">锐评（吐槽直给）</option>
+    <option value="add">补充（顺着聊）</option>
+    <option value="question">提问（轻互动）</option>
+    <option value="shortlines">空行短句（无标点短行）</option>
+  </select>
+
+  <label for="testTweet">本地快速试生成（粘任意推文测试）</label>
+  <textarea id="testTweet" rows="2" placeholder="粘贴一条推文正文试效果..."></textarea>
+
+  <div class="row">
+    <button id="testGenBtn" class="btn-primary">✨ 试生成</button>
+    <button id="testSaveBtn" class="btn-secondary">⭐ 存为语料</button>
+  </div>
+
+  <div id="testOut" class="out" contenteditable="true" placeholder="生成结果可在此直接编辑再点存为语料"></div>
+  <div id="tipMsg" class="tip">在 x.com 打开任意推文回复框，即可看到插件工具条。</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
