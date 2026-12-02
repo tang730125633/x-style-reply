@@ -35,6 +35,7 @@ const X_SFT_PATH = process.env.X_SFT_PATH
 
 const ANGLE_HINTS = {
   flirt: "高级轻暧昧：结合原帖具体关键词玩谐音土味情话、嘴贫反差装熟或欲扬先抑轻撩，短促好玩有画面感，绝不油腻。",
+  me: "本人思想分身：严格按照用户 18 维真实三观与访谈口吻评论原帖，先给真实判断、讲透大白话本质，不端水不客套、有独立思考锋芒。",
   friend: "真诚交友破冰：表达同频共鸣、轻松混个脸熟、自然留个互动话口（像遇到对胃口的网友随手交个朋友），不卑不亢不推销。",
   elder: "老一辈/老辈子神评体：融合「抖音大叔大姨评论区抽象文学」（如刚喂完猪/刚放完牛/刚体检完就刷到友友作品了、友友在哪发财 🙏🙏🙏、吓姨一跳原来在玩抽象、小神兽真会玩、高质、生活费够花不）和「中老年早安祝福体」（平安顺意、吃好睡好 🌹🌹🌹 👍👍👍），反差喜剧感拉满。",
   default: "像真人刷推随口接一句大白话，平实随性、懒散接地气，不吹捧不客套。",
@@ -143,7 +144,10 @@ function keywordScore(query, item) {
 
 async function retrieveExamples(tweetText, targetMode, angle = "flirt", topK = 3) {
   const index = loadIndex();
-  let pool = (index.items || []).filter((x) => x.mode === targetMode);
+  let pool =
+    targetMode === "worldview"
+      ? (index.items || []).filter((x) => x.intent === "worldview" || x.mode === "me")
+      : (index.items || []).filter((x) => x.mode === targetMode);
   if (targetMode === "twitter" && angle !== "sharp") {
     const gentlePool = pool.filter((x) => !String(x.intent || "").startsWith("x_rant_"));
     if (gentlePool.length >= 2) pool = gentlePool;
@@ -248,14 +252,15 @@ async function handleGenerate(body) {
   const isFriend = angle === "friend";
   const isFlirt = angle === "flirt";
   const isElder = angle === "elder";
+  const isMe = angle === "me";
 
   const t0 = Date.now();
-  const targetMode = isFlirt ? "flirt" : isFriend ? "friend" : isElder ? "elder" : "twitter";
+  const targetMode = isFlirt ? "flirt" : isMe ? "worldview" : isFriend ? "friend" : isElder ? "elder" : "twitter";
   let examples = await retrieveExamples(tweetText, targetMode, angle, 3);
-  if (examples.length === 0 && (isFlirt || isFriend || isElder)) {
+  if (examples.length === 0 && (isFlirt || isFriend || isElder || isMe)) {
     examples = await retrieveExamples(tweetText, "twitter", angle, 2);
   }
-  const maxLines = isElder ? 2 : 3;
+  const maxLines = isElder ? 2 : isMe ? 4 : 3;
   // Pre-format retrieved examples into the EXACT blank-line no-punctuation style so instructions & examples align 100%
   const exampleBlock = examples
     .map((ex) => {
@@ -267,11 +272,13 @@ async function handleGenerate(body) {
   const emojiRule = withEmoji
     ? isElder
       ? "- 只在最后一行末尾带 1 组老辈子表情（如 🌹🌹 或 🙏🙏🙏 或 👍👍👍 或 🍵🌹，严禁堆砌多组不同表情）"
-      : isFlirt
-        ? "- 最多在最后一行末尾顺手带 1 个俏皮表情（只允许 😏 😉 👀 😂 🥹 🤭 之一），禁用油腻爱心刷屏和 👏🎉✨🚀"
-        : isFriend
-          ? "- 最多在最后一行末尾顺手带 1 个自然友善的表情（只允许 🤝 👀 😂 👍 之一），禁用 👏🎉✨🚀"
-          : "- 最多在最后一行末尾顺手带 1 个克制的表情（只允许 😂 😅 👀 🤔 😭 🤡 之一），禁用 👏🎉✨🚀💡🔥💪 等客服/夸夸表情"
+      : isMe
+        ? "- 表情必须极度克制：可以不加表情，或只在最后一行顺手带 1 个自然表情（如 😂 😅 👀），绝不堆砌营销号表情"
+        : isFlirt
+          ? "- 最多在最后一行末尾顺手带 1 个俏皮表情（只允许 😏 😉 👀 😂 🥹 🤭 之一），禁用油腻爱心刷屏和 👏🎉✨🚀"
+          : isFriend
+            ? "- 最多在最后一行末尾顺手带 1 个自然友善的表情（只允许 🤝 👀 😂 👍 之一），禁用 👏🎉✨🚀"
+            : "- 最多在最后一行末尾顺手带 1 个克制的表情（只允许 😂 😅 👀 🤔 😭 🤡 之一），禁用 👏🎉✨🚀💡🔥💪 等客服/夸夸表情"
     : "- 不要使用任何 emoji 表情符号";
 
   const angleExtraRules = isElder
@@ -309,24 +316,39 @@ async function handleGenerate(body) {
         "参考范例（只学老辈子神态，必须比范例更简短干脆）：",
         exampleBlock,
       ].join("\n")
-    : [
-        "你是用户在 X 上刷推随手回复的分身。只输出最终可直接发送的极短正文，不加任何解释或引号。",
-        "",
-        "硬性要求：",
-        "- **必须极短**：总共只写 10～28 个字，拆成 2～3 行短句，每行之间空一行，不用任何标点符号",
-        "- **说真人大白话**：像瘫在椅子上刷手机随手打出来的话，随性、直接、有活人感",
-        "- **严禁 AI 味与夸夸腔**：严禁出现“太牛啦”“恭喜”“解锁”“辛苦了”“必须庆祝”“继续冲”“确实如此”“深有同感”“非常有启发”“底层逻辑”“护城河”“值得”“建议”“我觉得你可以”",
-        ...angleExtraRules,
-        emojiRule,
-        "- 绝不编造具体私事，只学下面范例的短促口语节奏和接梗脑洞",
-        "- 原帖若是纯英文则用极简口语英文，否则用中文大白话",
-        ...(worldviewBlock ? ["", worldviewBlock] : []),
-        "",
-        `本次角度：${ANGLE_HINTS[angle]}`,
-        "",
-        "风格参考范例（注意短句节奏、空行排版和接梗方式）：",
-        exampleBlock,
-      ].join("\n");
+    : isMe
+      ? [
+          "你是用户本人的思想与口吻分身。请完全站在用户自己的世界观、判断逻辑和自然口语习惯上，对这条推文发表真实看法。只输出最终可直接发送的正文，不加任何解释或引号。",
+          "",
+          "硬性要求：",
+          "- 写 **3～4 行短句**（总共约 25～55 个字），每行之间空一行，不用任何标点符号",
+          "- **像用户本人随口聊想法**：直指核心、口语大白话、坦诚通透、不端着、不讲官话",
+          "- **只挑与原帖最贴合的 1～2 个思考点展开**，严禁生硬堆砌多条口号，严禁使用“一方面……另一方面……”或任何 AI 总结腔/夸夸腔",
+          emojiRule,
+          "- 绝不编造用户没经历过的具体细节",
+          ...(worldviewBlock ? ["", worldviewBlock] : []),
+          "",
+          "用户本人过往真实观点表达（学习这种直白、透彻的思考节奏）：",
+          exampleBlock,
+        ].join("\n")
+      : [
+          "你是用户在 X 上刷推随手回复的分身。只输出最终可直接发送的极短正文，不加任何解释或引号。",
+          "",
+          "硬性要求：",
+          "- **必须极短**：总共只写 10～28 个字，拆成 2～3 行短句，每行之间空一行，不用任何标点符号",
+          "- **说真人大白话**：像瘫在椅子上刷手机随手打出来的话，随性、直接、有活人感",
+          "- **严禁 AI 味与夸夸腔**：严禁出现“太牛啦”“恭喜”“解锁”“辛苦了”“必须庆祝”“继续冲”“确实如此”“深有同感”“非常有启发”“底层逻辑”“护城河”“值得”“建议”“我觉得你可以”",
+          ...angleExtraRules,
+          emojiRule,
+          "- 绝不编造具体私事，只学下面范例的短促口语节奏和接梗脑洞",
+          "- 原帖若是纯英文则用极简口语英文，否则用中文大白话",
+          ...(worldviewBlock ? ["", worldviewBlock] : []),
+          "",
+          `本次角度：${ANGLE_HINTS[angle]}`,
+          "",
+          "风格参考范例（注意短句节奏、空行排版和接梗方式）：",
+          exampleBlock,
+        ].join("\n");
 
   let userPrompt = author ? `作者：${author}\n原帖：\n${tweetText}` : `原帖：\n${tweetText}`;
   if (avoidPrevious) {
@@ -339,8 +361,8 @@ async function handleGenerate(body) {
       { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ],
-    temperature: avoidPrevious ? 0.9 : 0.75,
-    max_tokens: isElder ? 56 : 72,
+    temperature: avoidPrevious ? 0.9 : 0.72,
+    max_tokens: isElder ? 56 : isMe ? 120 : 72,
   };
   if (DISABLE_REASONING) reqPayload.reasoning_effort = "none";
 
@@ -380,6 +402,7 @@ async function handleSaveSample(body) {
   const isFriend = angle === "friend";
   const isFlirt = angle === "flirt";
   const isElder = angle === "elder";
+  const isMe = angle === "me";
 
   if (dedupKey(rawReply).length < 4) {
     return { status: 400, payload: { ok: false, error: "回复内容太短，至少 4 个有效字再入库" } };
@@ -394,8 +417,8 @@ async function handleSaveSample(body) {
     return { status: 200, payload: { ok: true, duplicate: true, totalCorpus: corpus.length } };
   }
 
-  const mode = isFlirt ? "flirt" : isFriend ? "friend" : isElder ? "elder" : "twitter";
-  const prefix = isFlirt ? "fl" : isFriend ? "fr" : isElder ? "el" : "tw";
+  const mode = isFlirt ? "flirt" : isMe ? "me" : isFriend ? "friend" : isElder ? "elder" : "twitter";
+  const prefix = isFlirt ? "fl" : isMe ? "wv" : isFriend ? "fr" : isElder ? "el" : "tw";
   let maxNum = 0;
   for (const item of corpus) {
     const m = String(item.id || "").match(new RegExp(`^${prefix}_(\\d+)$`));
@@ -408,8 +431,8 @@ async function handleSaveSample(body) {
     id: newId,
     mode,
     audience: "public",
-    intent: `x_reply_${angle}`,
-    tags: [isFlirt ? "暧昧" : isFriend ? "交友" : isElder ? "老一辈" : "Twitter", "真实回复", angle],
+    intent: isMe ? "worldview" : `x_reply_${angle}`,
+    tags: [isFlirt ? "暧昧" : isMe ? "我的风格" : isFriend ? "交友" : isElder ? "老一辈" : "Twitter", "真实回复", angle],
     context: contextText,
     text: cleanReply,
   };
@@ -430,7 +453,7 @@ async function handleSaveSample(body) {
   const sftSystem = "你是用户在 X 上的个人风格回复助手。用极简自然口语、空行短句无标点回复，避免AI套话。";
   const sftRecord = {
     id: newId,
-    category: isFlirt ? "flirt" : isFriend ? "friend" : isElder ? "elder" : "style",
+    category: isFlirt ? "flirt" : isMe ? "worldview" : isFriend ? "friend" : isElder ? "elder" : "style",
     source: "x_style_reply",
     hasTweetContext: Boolean(cleanTweet),
     savedAt: new Date().toISOString(),
