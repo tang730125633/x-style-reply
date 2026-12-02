@@ -7,12 +7,19 @@ const testSaveBtn = document.getElementById("testSaveBtn");
 const testOut = document.getElementById("testOut");
 const tipMsg = document.getElementById("tipMsg");
 
-chrome.storage.local.get(["defaultAngle"], (res) => {
-  if (res?.defaultAngle) defaultAngleEl.value = res.defaultAngle;
+chrome.storage.local.get(["defaultAngle", "anglePresetVersion"], (res) => {
+  if ((res?.anglePresetVersion || 0) < 2) {
+    defaultAngleEl.value = "flirt";
+    chrome.storage.local.set({ defaultAngle: "flirt", anglePresetVersion: 2 });
+  } else if (res?.defaultAngle && Array.from(defaultAngleEl.options).some((o) => o.value === res.defaultAngle)) {
+    defaultAngleEl.value = res.defaultAngle;
+  } else {
+    defaultAngleEl.value = "flirt";
+  }
 });
 
 defaultAngleEl.addEventListener("change", () => {
-  chrome.storage.local.set({ defaultAngle: defaultAngleEl.value });
+  chrome.storage.local.set({ defaultAngle: defaultAngleEl.value, anglePresetVersion: 2 });
 });
 
 function refreshHealth() {

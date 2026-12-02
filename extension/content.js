@@ -1,13 +1,16 @@
 (() => {
   const BAR_ATTR = "data-x-style-injected";
   const lastDraftByEditor = new WeakMap();
-  let defaultAngle = "default";
+  const VALID_ANGLES = ["flirt", "friend", "default", "add", "question", "sharp"];
+  let defaultAngle = "flirt";
   let defaultEmoji = true;
 
   try {
-    chrome.storage.local.get(["defaultAngle", "defaultEmoji"], (res) => {
-      // Only honor explicit non-empty saved angle; keep default gentle unless user picks it in popup
-      if (res?.defaultAngle && ["default", "sharp", "add", "question", "flirt", "shortlines"].includes(res.defaultAngle)) {
+    chrome.storage.local.get(["defaultAngle", "defaultEmoji", "anglePresetVersion"], (res) => {
+      if ((res?.anglePresetVersion || 0) < 2) {
+        defaultAngle = "flirt";
+        chrome.storage.local.set({ defaultAngle: "flirt", anglePresetVersion: 2 });
+      } else if (res?.defaultAngle && VALID_ANGLES.includes(res.defaultAngle)) {
         defaultAngle = res.defaultAngle;
       }
       if (typeof res?.defaultEmoji === "boolean") {
@@ -226,12 +229,12 @@
     select.className = "x-style-select";
     select.title = "回复角度";
     [
-      ["default", "默认"],
+      ["flirt", "暧昧"],
+      ["friend", "交友"],
+      ["default", "随口"],
       ["add", "补充"],
       ["question", "提问"],
       ["sharp", "锐评"],
-      ["flirt", "暧昧"],
-      ["shortlines", "空行短句"],
     ].forEach(([val, label]) => {
       const opt = document.createElement("option");
       opt.value = val;

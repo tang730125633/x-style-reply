@@ -33,12 +33,12 @@ const X_SFT_PATH = process.env.X_SFT_PATH
   : path.join(DATA_DIR, "x_reply_sft.jsonl");
 
 const ANGLE_HINTS = {
+  flirt: "高级轻暧昧：结合原帖具体关键词玩谐音土味情话、嘴贫反差装熟或欲扬先抑轻撩，短促好玩有画面感，绝不油腻。",
   default: "像真人刷推随口接一句大白话，平实随性、懒散接地气，不吹捧不客套。",
-  sharp: "直指槽点随口吐槽一句，接地气带点网感，别写长篇大道理。",
   add: "顺着原帖随口补一句实在想法或经验，大白话、别像老师讲课。",
   question: "顺着原帖随口反问一句你真好奇的点，简短直接。",
-  flirt: "轻暧昧俏皮风：像熟人开玩笑式轻撩、嘴甜带点小坏笑和推拉感，点到为止、轻松好玩，严禁油腻土味情话和低俗越界。",
-  shortlines: "极简短句：每行不超过 8 个字，总共 2～3 行，说完就停。",
+  sharp: "直指槽点随口吐槽一句，接地气带点网感，别写长篇大道理。",
+  friend: "真诚交友破冰：表达同频共鸣、轻松混个脸熟、自然留个互动话口（像遇到对胃口的网友随手交个朋友），不卑不亢不推销。",
 };
 
 let indexCache = null;
@@ -108,20 +108,21 @@ async function embedOne(text, timeoutMs = 1500) {
 }
 
 function keywordScore(query, item) {
-  const hay = `${item.context || ""} ${(item.tags || []).join(" ")}`.toLowerCase();
+  const hay = `${item.context || ""} ${(item.tags || []).join(" ")} ${item.text || ""}`.toLowerCase();
   const q = query.toLowerCase();
   let score = 0;
   for (const tag of item.tags || []) {
-    if (q.includes(tag.toLowerCase())) score += 2;
+    const t = tag.toLowerCase();
+    if (t && q.includes(t)) score += t.length >= 2 ? 3 : 1.5;
   }
   for (let i = 0; i < q.length - 1; i++) {
     const bg = q.slice(i, i + 2);
-    if (bg.trim().length === 2 && hay.includes(bg)) score += 0.2;
+    if (bg.trim().length === 2 && hay.includes(bg)) score += 0.35;
   }
   return score;
 }
 
-async function retrieveExamples(tweetText, targetMode, angle = "default", topK = 3) {
+async function retrieveExamples(tweetText, targetMode, angle = "flirt", topK = 3) {
   const index = loadIndex();
   let pool = (index.items || []).filter((x) => x.mode === targetMode);
   if (targetMode === "twitter" && angle !== "sharp") {
@@ -134,7 +135,8 @@ async function retrieveExamples(tweetText, targetMode, angle = "default", topK =
   const qVec = hasVectors ? await embedOne(`search_query: 模式:${targetMode} ${tweetText.slice(0, 280)}`) : null;
   const scored = pool.map((item) => {
     const vecScore = qVec && Array.isArray(item.vector) ? dot(qVec, item.vector) : 0;
-    const kwScore = keywordScore(tweetText, item) * (qVec ? 0.05 : 1);
+    // Stronger Chinese keyword boost so pun triggers (e.g. 犯困/吃面/下雨/咖啡/猫) rank #1 reliably
+    const kwScore = keywordScore(tweetText, item) * (qVec ? 0.25 : 1);
     return { item, score: vecScore + kwScore };
   });
   scored.sort((a, b) => b.score - a.score);
@@ -221,63 +223,65 @@ async function handleGenerate(body) {
     return { status: 400, payload: { ok: false, error: "未获取到推文正文" } };
   }
   const author = String(body.author || "").trim();
-  const angle = ANGLE_HINTS[body.angle] ? body.angle : "default";
+  const angle = ANGLE_HINTS[body.angle] ? body.angle : "flirt";
   const avoidPrevious = String(body.avoidPrevious || "").trim();
   const withEmoji = body.withEmoji !== false;
-  const isShortLines = angle === "shortlines";
+  const isFriend = angle === "friend";
   const isFlirt = angle === "flirt";
 
   const t0 = Date.now();
-  const targetMode = isShortLines ? "shortlines" : isFlirt ? "flirt" : "twitter";
-  let examples = await retrieveExamples(tweetText, targetMode, angle, isShortLines ? 2 : 3);
-  if (examples.length === 0 && isFlirt) {
+  const targetMode = isFlirt ? "flirt" : isFriend ? "friend" : "twitter";
+  let examples = await retrieveExamples(tweetText, targetMode, angle, 3);
+  if (examples.length === 0 && (isFlirt || isFriend)) {
     examples = await retrieveExamples(tweetText, "twitter", angle, 2);
   }
   // Pre-format retrieved examples into the EXACT blank-line no-punctuation style so instructions & examples align 100%
   const exampleBlock = examples
     .map((ex) => {
       const formattedEx = enforceShortLines(ex.text);
-      return ex.context && !isShortLines ? `原帖：${ex.context.replace(/^回复推文：/, "")}\n回复：\n${formattedEx}` : `---\n${formattedEx}`;
+      return ex.context ? `原帖：${ex.context.replace(/^回复推文：/, "")}\n回复：\n${formattedEx}` : `---\n${formattedEx}`;
     })
     .join("\n\n");
 
   const emojiRule = withEmoji
-    ? angle === "flirt"
-      ? "- 最多在最后一行末尾顺手带 1 个俏皮表情（只允许 😏 😉 👀 😂 🥹 之一），禁用油腻爱心刷屏和 👏🎉✨🚀"
-      : "- 最多在最后一行末尾顺手带 1 个克制的表情（只允许 😂 😅 👀 🤔 😭 🤡 之一），禁用 👏🎉✨🚀💡🔥💪 等客服/夸夸表情"
+    ? isFlirt
+      ? "- 最多在最后一行末尾顺手带 1 个俏皮表情（只允许 😏 😉 👀 😂 🥹 🤭 之一），禁用油腻爱心刷屏和 👏🎉✨🚀"
+      : isFriend
+        ? "- 最多在最后一行末尾顺手带 1 个自然友善的表情（只允许 🤝 👀 😂 👍 之一），禁用 👏🎉✨🚀"
+        : "- 最多在最后一行末尾顺手带 1 个克制的表情（只允许 😂 😅 👀 🤔 😭 🤡 之一），禁用 👏🎉✨🚀💡🔥💪 等客服/夸夸表情"
     : "- 不要使用任何 emoji 表情符号";
 
-  const systemPrompt = isShortLines
+  const angleExtraRules = isFlirt
     ? [
-        "你是用户在 X 上的极简短句回复助手。只输出最终正文，不加任何解释。",
-        "- 每行不超过 8 个字，总共只写 2～3 行，每行之间空一行，不用任何标点符号",
-        emojiRule,
-        "- 说大白话，严禁格言金句和 AI 夸夸腔",
-        "",
-        "风格参考范例（只学极短节奏，不照抄内容）：",
-        exampleBlock || "---\n顺手的留一两个\n\n剩下的全忽略",
-      ].join("\n")
-    : [
-        "你是用户在 X 上刷推随手回复的分身。只输出最终可直接发送的极短正文，不加任何解释或引号。",
-        "",
-        "硬性要求：",
-        "- **必须极短**：总共只写 10～25 个字，拆成 2～3 行短句，每行之间空一行，不用任何标点符号",
-        "- **说真人大白话**：像瘫在椅子上刷手机随手打出来的一句话，随性、直接、有一点点懒散或吐槽感",
-        "- **严禁 AI 味与夸夸腔**：严禁出现“太牛啦”“恭喜”“解锁”“辛苦了”“必须庆祝”“继续冲”“确实如此”“深有同感”“非常有启发”“底层逻辑”“护城河”“值得”“建议”“我觉得你可以”",
-        ...(angle === "flirt"
-          ? [
-              "- **土味情话 / 谐音轻撩玩法**：优先抓住原帖里的关键词（如吃面、咖啡、熬夜、摸鱼、看书、拍照、流量等）顺手接一句短小精悍的谐音梗土味情话，或用嘴贫反差感轻撩，2～3 行说完就收尾，轻松好玩",
-            ]
-          : []),
-        emojiRule,
-        "- 绝不编造具体私事，只学下面范例的短促口语节奏",
-        "- 原帖若是纯英文则用极简口语英文，否则用中文大白话",
-        "",
-        `本次角度：${ANGLE_HINTS[angle]}`,
-        "",
-        "用户真实短回复范例（注意长度有多短、语气多随性）：",
-        exampleBlock,
-      ].join("\n");
+        "- **升级版轻暧昧 3 选 1（挑最贴合原帖的一招）**：",
+        "  1. **原帖关键词谐音梗**：紧扣原帖里的词（如困/咖啡→为你所困、吃面→再见一面、买油→I love you、下雨/加班/猫/熬夜等），2～3 行先铺垫再反转抖包袱",
+        "  2. **嘴贫反差装熟**：表面漫不经心或轻吐槽，实则夸人/轻撩（如“就喜欢看流量低的 / 好像专门拍给我看的”、“好吧我们复合吧 / 当时没发现这么好看”）",
+        "  3. **轻推拉留勾子**：一句俏皮调侃让对方忍不住想回你，轻松好玩、绝不油腻低俗",
+        "- 必须紧扣原帖内容现挂接梗，不要生搬硬套无关的土味情话",
+      ]
+    : isFriend
+      ? [
+          "- **真诚交友破冰**：先顺着原帖具体内容说一句走心共鸣或夸一句实在的话，再顺手抛出轻松的“混个脸熟 / 交个朋友 / 常交流”信号，自然大方、绝不卑微也不像营销号拉人",
+        ]
+      : [];
+
+  const systemPrompt = [
+    "你是用户在 X 上刷推随手回复的分身。只输出最终可直接发送的极短正文，不加任何解释或引号。",
+    "",
+    "硬性要求：",
+    "- **必须极短**：总共只写 10～28 个字，拆成 2～3 行短句，每行之间空一行，不用任何标点符号",
+    "- **说真人大白话**：像瘫在椅子上刷手机随手打出来的话，随性、直接、有活人感",
+    "- **严禁 AI 味与夸夸腔**：严禁出现“太牛啦”“恭喜”“解锁”“辛苦了”“必须庆祝”“继续冲”“确实如此”“深有同感”“非常有启发”“底层逻辑”“护城河”“值得”“建议”“我觉得你可以”",
+    ...angleExtraRules,
+    emojiRule,
+    "- 绝不编造具体私事，只学下面范例的短促口语节奏和接梗脑洞",
+    "- 原帖若是纯英文则用极简口语英文，否则用中文大白话",
+    "",
+    `本次角度：${ANGLE_HINTS[angle]}`,
+    "",
+    "风格参考范例（注意短句节奏、空行排版和接梗方式）：",
+    exampleBlock,
+  ].join("\n");
 
   let userPrompt = author ? `作者：${author}\n原帖：\n${tweetText}` : `原帖：\n${tweetText}`;
   if (avoidPrevious) {
@@ -327,8 +331,8 @@ async function handleSaveSample(body) {
   ensureCorpusExists();
   const rawTweet = String(body.tweetText || "").trim();
   const rawReply = String(body.replyText || "").trim();
-  const angle = String(body.angle || "default").trim();
-  const isShortLines = angle === "shortlines";
+  const angle = String(body.angle || "flirt").trim();
+  const isFriend = angle === "friend";
   const isFlirt = angle === "flirt";
 
   if (dedupKey(rawReply).length < 4) {
@@ -344,8 +348,8 @@ async function handleSaveSample(body) {
     return { status: 200, payload: { ok: true, duplicate: true, totalCorpus: corpus.length } };
   }
 
-  const mode = isShortLines ? "shortlines" : isFlirt ? "flirt" : "twitter";
-  const prefix = isShortLines ? "sl" : isFlirt ? "fl" : "tw";
+  const mode = isFlirt ? "flirt" : isFriend ? "friend" : "twitter";
+  const prefix = isFlirt ? "fl" : isFriend ? "fr" : "tw";
   let maxNum = 0;
   for (const item of corpus) {
     const m = String(item.id || "").match(new RegExp(`^${prefix}_(\\d+)$`));
@@ -359,7 +363,7 @@ async function handleSaveSample(body) {
     mode,
     audience: "public",
     intent: `x_reply_${angle}`,
-    tags: [isShortLines ? "空行短句" : "Twitter", "真实回复", angle],
+    tags: [isFlirt ? "暧昧" : isFriend ? "交友" : "Twitter", "真实回复", angle],
     context: contextText,
     text: cleanReply,
   };
@@ -380,7 +384,7 @@ async function handleSaveSample(body) {
   const sftSystem = "你是用户在 X 上的个人风格回复助手。用极简自然口语、空行短句无标点回复，避免AI套话。";
   const sftRecord = {
     id: newId,
-    category: isShortLines ? "shortlines" : "style",
+    category: isFlirt ? "flirt" : isFriend ? "friend" : "style",
     source: "x_style_reply",
     hasTweetContext: Boolean(cleanTweet),
     savedAt: new Date().toISOString(),
