@@ -1,6 +1,7 @@
-# Personal corpus, embeddings, and exported SFT training pairs (never commit private user data)
+# Personal corpus, embeddings, worldview card, and exported SFT training pairs (never commit private user data)
 data/style_corpus.json
 data/style_index.json
+data/worldview.md
 data/*.jsonl
 
 # Local overrides & environment files

@@ -27,6 +27,7 @@ const DISABLE_REASONING = process.env.X_REPLY_DISABLE_REASONING !== "false";
 const DATA_DIR = process.env.STYLE_DATA_DIR ? path.resolve(process.env.STYLE_DATA_DIR) : DEFAULT_DATA_DIR;
 const CORPUS_PATH = path.join(DATA_DIR, "style_corpus.json");
 const INDEX_PATH = path.join(DATA_DIR, "style_index.json");
+const WORLDVIEW_PATH = path.join(DATA_DIR, "worldview.md");
 const EXAMPLE_CORPUS_PATH = path.join(DEFAULT_DATA_DIR, "style_corpus.example.json");
 const X_SFT_PATH = process.env.X_SFT_PATH
   ? path.resolve(process.env.X_SFT_PATH)
@@ -44,6 +45,23 @@ const ANGLE_HINTS = {
 
 let indexCache = null;
 let indexMtime = 0;
+let worldviewCache = "";
+let worldviewMtime = 0;
+
+function loadWorldview() {
+  try {
+    if (fs.existsSync(WORLDVIEW_PATH)) {
+      const st = fs.statSync(WORLDVIEW_PATH);
+      if (st.mtimeMs === worldviewMtime) return worldviewCache;
+      worldviewCache = fs.readFileSync(WORLDVIEW_PATH, "utf8").trim();
+      worldviewMtime = st.mtimeMs;
+      return worldviewCache;
+    }
+  } catch {
+    // ignore
+  }
+  return "";
+}
 
 function ensureCorpusExists() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -277,6 +295,8 @@ async function handleGenerate(body) {
           ]
         : [];
 
+  const worldviewBlock = !isFlirt && !isElder ? loadWorldview() : "";
+
   const systemPrompt = isElder
     ? [
         "你是抖音/微信评论区「模仿老辈子」极短神评助手。只输出最终可直接发送的正文，不加任何解释或引号。",
@@ -300,6 +320,7 @@ async function handleGenerate(body) {
         emojiRule,
         "- 绝不编造具体私事，只学下面范例的短促口语节奏和接梗脑洞",
         "- 原帖若是纯英文则用极简口语英文，否则用中文大白话",
+        ...(worldviewBlock ? ["", worldviewBlock] : []),
         "",
         `本次角度：${ANGLE_HINTS[angle]}`,
         "",
