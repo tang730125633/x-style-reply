@@ -34,11 +34,12 @@ const X_SFT_PATH = process.env.X_SFT_PATH
 
 const ANGLE_HINTS = {
   flirt: "高级轻暧昧：结合原帖具体关键词玩谐音土味情话、嘴贫反差装熟或欲扬先抑轻撩，短促好玩有画面感，绝不油腻。",
+  friend: "真诚交友破冰：表达同频共鸣、轻松混个脸熟、自然留个互动话口（像遇到对胃口的网友随手交个朋友），不卑不亢不推销。",
+  elder: "老一辈微信早安祝福体：用慈祥长辈/中老年朋友圈的经典祝福文学回复原帖（如岁月匆匆、感恩相遇、不争朝夕只盼平安顺意、吃好睡好开心最重要、好运吉祥），搭配 🌹🌹 🌸🌸 ☀️ 🍵🌹 经典中老年表情，形成极强反差萌。",
   default: "像真人刷推随口接一句大白话，平实随性、懒散接地气，不吹捧不客套。",
   add: "顺着原帖随口补一句实在想法或经验，大白话、别像老师讲课。",
   question: "顺着原帖随口反问一句你真好奇的点，简短直接。",
   sharp: "直指槽点随口吐槽一句，接地气带点网感，别写长篇大道理。",
-  friend: "真诚交友破冰：表达同频共鸣、轻松混个脸熟、自然留个互动话口（像遇到对胃口的网友随手交个朋友），不卑不亢不推销。",
 };
 
 let indexCache = null;
@@ -151,7 +152,7 @@ function cleanNaturalReply(raw) {
   return s;
 }
 
-function enforceShortLines(raw) {
+function enforceShortLines(raw, maxLines = 3) {
   const s = cleanNaturalReply(raw);
   const rawLines = s
     .split(/\r?\n+/)
@@ -173,7 +174,7 @@ function enforceShortLines(raw) {
       merged.push(l);
     }
   }
-  return merged.slice(0, 3).join("\n\n");
+  return merged.slice(0, maxLines).join("\n\n");
 }
 
 function sanitizePII(text) {
@@ -228,60 +229,86 @@ async function handleGenerate(body) {
   const withEmoji = body.withEmoji !== false;
   const isFriend = angle === "friend";
   const isFlirt = angle === "flirt";
+  const isElder = angle === "elder";
 
   const t0 = Date.now();
-  const targetMode = isFlirt ? "flirt" : isFriend ? "friend" : "twitter";
+  const targetMode = isFlirt ? "flirt" : isFriend ? "friend" : isElder ? "elder" : "twitter";
   let examples = await retrieveExamples(tweetText, targetMode, angle, 3);
-  if (examples.length === 0 && (isFlirt || isFriend)) {
+  if (examples.length === 0 && (isFlirt || isFriend || isElder)) {
     examples = await retrieveExamples(tweetText, "twitter", angle, 2);
   }
+  const maxLines = isElder ? 4 : 3;
   // Pre-format retrieved examples into the EXACT blank-line no-punctuation style so instructions & examples align 100%
   const exampleBlock = examples
     .map((ex) => {
-      const formattedEx = enforceShortLines(ex.text);
+      const formattedEx = enforceShortLines(ex.text, maxLines);
       return ex.context ? `原帖：${ex.context.replace(/^回复推文：/, "")}\n回复：\n${formattedEx}` : `---\n${formattedEx}`;
     })
     .join("\n\n");
 
   const emojiRule = withEmoji
-    ? isFlirt
-      ? "- 最多在最后一行末尾顺手带 1 个俏皮表情（只允许 😏 😉 👀 😂 🥹 🤭 之一），禁用油腻爱心刷屏和 👏🎉✨🚀"
-      : isFriend
-        ? "- 最多在最后一行末尾顺手带 1 个自然友善的表情（只允许 🤝 👀 😂 👍 之一），禁用 👏🎉✨🚀"
-        : "- 最多在最后一行末尾顺手带 1 个克制的表情（只允许 😂 😅 👀 🤔 😭 🤡 之一），禁用 👏🎉✨🚀💡🔥💪 等客服/夸夸表情"
+    ? isElder
+      ? "- 必须带经典中老年祝福表情组合（如开头或结尾加 🌹🌹、🌸🌸、☀️☀️、🍵🌹、🌺、😊，越有微信长辈群那味越好）"
+      : isFlirt
+        ? "- 最多在最后一行末尾顺手带 1 个俏皮表情（只允许 😏 😉 👀 😂 🥹 🤭 之一），禁用油腻爱心刷屏和 👏🎉✨🚀"
+        : isFriend
+          ? "- 最多在最后一行末尾顺手带 1 个自然友善的表情（只允许 🤝 👀 😂 👍 之一），禁用 👏🎉✨🚀"
+          : "- 最多在最后一行末尾顺手带 1 个克制的表情（只允许 😂 😅 👀 🤔 😭 🤡 之一），禁用 👏🎉✨🚀💡🔥💪 等客服/夸夸表情"
     : "- 不要使用任何 emoji 表情符号";
 
-  const angleExtraRules = isFlirt
+  const angleExtraRules = isElder
     ? [
-        "- **升级版轻暧昧 3 选 1（挑最贴合原帖的一招）**：",
-        "  1. **原帖关键词谐音梗**：紧扣原帖里的词（如困/咖啡→为你所困、吃面→再见一面、买油→I love you、下雨/加班/猫/熬夜等），2～3 行先铺垫再反转抖包袱",
-        "  2. **嘴贫反差装熟**：表面漫不经心或轻吐槽，实则夸人/轻撩（如“就喜欢看流量低的 / 好像专门拍给我看的”、“好吧我们复合吧 / 当时没发现这么好看”）",
-        "  3. **轻推拉留勾子**：一句俏皮调侃让对方忍不住想回你，轻松好玩、绝不油腻低俗",
-        "- 必须紧扣原帖内容现挂接梗，不要生搬硬套无关的土味情话",
+        "- **正宗老一辈微信祝福体（反差感核心）**：",
+        "  1. 紧扣原帖的事（比如写代码、加班、喝冰美式、亏钱、发照片），用长辈慈祥操心的口吻先顺手宽慰或叮嘱一句（如“记得吃好睡好”“身体无恙最要紧”“别往心里去”）",
+        "  2. 自然融入经典长辈祝福金句（如“岁月匆匆”“感恩相遇”“不争朝夕只盼平安顺意”“春风有约花开有期”“笑口常开好运自然来”）",
+        "  3. 结尾用“早安吉祥 / 平安顺遂 / 好运相伴每一天”这类经典落款收尾，拆成 3～4 行、每行之间空一行、不用标点符号",
       ]
-    : isFriend
+    : isFlirt
       ? [
-          "- **真诚交友破冰**：先顺着原帖具体内容说一句走心共鸣或夸一句实在的话，再顺手抛出轻松的“混个脸熟 / 交个朋友 / 常交流”信号，自然大方、绝不卑微也不像营销号拉人",
+          "- **升级版轻暧昧 3 选 1（挑最贴合原帖的一招）**：",
+          "  1. **原帖关键词谐音梗**：紧扣原帖里的词（如困/咖啡→为你所困、吃面→再见一面、买油→I love you、下雨/加班/猫/熬夜等），2～3 行先铺垫再反转抖包袱",
+          "  2. **嘴贫反差装熟**：表面漫不经心或轻吐槽，实则夸人/轻撩（如“就喜欢看流量低的 / 好像专门拍给我看的”、“好吧我们复合吧 / 当时没发现这么好看”）",
+          "  3. **轻推拉留勾子**：一句俏皮调侃让对方忍不住想回你，轻松好玩、绝不油腻低俗",
+          "- 必须紧扣原帖内容现挂接梗，不要生搬硬套无关的土味情话",
         ]
-      : [];
+      : isFriend
+        ? [
+            "- **真诚交友破冰**：先顺着原帖具体内容说一句走心共鸣或夸一句实在的话，再顺手抛出轻松的“混个脸熟 / 交个朋友 / 常交流”信号，自然大方、绝不卑微也不像营销号拉人",
+          ]
+        : [];
 
-  const systemPrompt = [
-    "你是用户在 X 上刷推随手回复的分身。只输出最终可直接发送的极短正文，不加任何解释或引号。",
-    "",
-    "硬性要求：",
-    "- **必须极短**：总共只写 10～28 个字，拆成 2～3 行短句，每行之间空一行，不用任何标点符号",
-    "- **说真人大白话**：像瘫在椅子上刷手机随手打出来的话，随性、直接、有活人感",
-    "- **严禁 AI 味与夸夸腔**：严禁出现“太牛啦”“恭喜”“解锁”“辛苦了”“必须庆祝”“继续冲”“确实如此”“深有同感”“非常有启发”“底层逻辑”“护城河”“值得”“建议”“我觉得你可以”",
-    ...angleExtraRules,
-    emojiRule,
-    "- 绝不编造具体私事，只学下面范例的短促口语节奏和接梗脑洞",
-    "- 原帖若是纯英文则用极简口语英文，否则用中文大白话",
-    "",
-    `本次角度：${ANGLE_HINTS[angle]}`,
-    "",
-    "风格参考范例（注意短句节奏、空行排版和接梗方式）：",
-    exampleBlock,
-  ].join("\n");
+  const systemPrompt = isElder
+    ? [
+        "你是微信长辈群/中老年朋友圈风格的祝福回复助手。只输出最终可直接发送的正文，不加任何解释或引号。",
+        "",
+        "硬性要求：",
+        "- 总共写 3～4 行短句，每行之间空一行，不用任何标点符号（无逗号句号叹号）",
+        "- 整体约 30～55 字，温暖慈祥、接地气又自带长辈问候反差萌",
+        ...angleExtraRules,
+        emojiRule,
+        "",
+        `本次角度：${ANGLE_HINTS[angle]}`,
+        "",
+        "正宗老一辈祝福范例（学习这种慈祥问候与吉祥落款）：",
+        exampleBlock,
+      ].join("\n")
+    : [
+        "你是用户在 X 上刷推随手回复的分身。只输出最终可直接发送的极短正文，不加任何解释或引号。",
+        "",
+        "硬性要求：",
+        "- **必须极短**：总共只写 10～28 个字，拆成 2～3 行短句，每行之间空一行，不用任何标点符号",
+        "- **说真人大白话**：像瘫在椅子上刷手机随手打出来的话，随性、直接、有活人感",
+        "- **严禁 AI 味与夸夸腔**：严禁出现“太牛啦”“恭喜”“解锁”“辛苦了”“必须庆祝”“继续冲”“确实如此”“深有同感”“非常有启发”“底层逻辑”“护城河”“值得”“建议”“我觉得你可以”",
+        ...angleExtraRules,
+        emojiRule,
+        "- 绝不编造具体私事，只学下面范例的短促口语节奏和接梗脑洞",
+        "- 原帖若是纯英文则用极简口语英文，否则用中文大白话",
+        "",
+        `本次角度：${ANGLE_HINTS[angle]}`,
+        "",
+        "风格参考范例（注意短句节奏、空行排版和接梗方式）：",
+        exampleBlock,
+      ].join("\n");
 
   let userPrompt = author ? `作者：${author}\n原帖：\n${tweetText}` : `原帖：\n${tweetText}`;
   if (avoidPrevious) {
@@ -294,8 +321,8 @@ async function handleGenerate(body) {
       { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ],
-    temperature: avoidPrevious ? 0.9 : 0.72,
-    max_tokens: 72,
+    temperature: avoidPrevious ? 0.9 : 0.75,
+    max_tokens: isElder ? 130 : 72,
   };
   if (DISABLE_REASONING) reqPayload.reasoning_effort = "none";
 
@@ -312,7 +339,7 @@ async function handleGenerate(body) {
 
   const data = await res.json();
   const rawReply = data?.choices?.[0]?.message?.content || "";
-  const reply = enforceShortLines(rawReply);
+  const reply = enforceShortLines(rawReply, maxLines);
 
   return {
     status: 200,
@@ -334,6 +361,7 @@ async function handleSaveSample(body) {
   const angle = String(body.angle || "flirt").trim();
   const isFriend = angle === "friend";
   const isFlirt = angle === "flirt";
+  const isElder = angle === "elder";
 
   if (dedupKey(rawReply).length < 4) {
     return { status: 400, payload: { ok: false, error: "回复内容太短，至少 4 个有效字再入库" } };
@@ -348,8 +376,8 @@ async function handleSaveSample(body) {
     return { status: 200, payload: { ok: true, duplicate: true, totalCorpus: corpus.length } };
   }
 
-  const mode = isFlirt ? "flirt" : isFriend ? "friend" : "twitter";
-  const prefix = isFlirt ? "fl" : isFriend ? "fr" : "tw";
+  const mode = isFlirt ? "flirt" : isFriend ? "friend" : isElder ? "elder" : "twitter";
+  const prefix = isFlirt ? "fl" : isFriend ? "fr" : isElder ? "el" : "tw";
   let maxNum = 0;
   for (const item of corpus) {
     const m = String(item.id || "").match(new RegExp(`^${prefix}_(\\d+)$`));
@@ -363,7 +391,7 @@ async function handleSaveSample(body) {
     mode,
     audience: "public",
     intent: `x_reply_${angle}`,
-    tags: [isFlirt ? "暧昧" : isFriend ? "交友" : "Twitter", "真实回复", angle],
+    tags: [isFlirt ? "暧昧" : isFriend ? "交友" : isElder ? "老一辈" : "Twitter", "真实回复", angle],
     context: contextText,
     text: cleanReply,
   };
@@ -384,7 +412,7 @@ async function handleSaveSample(body) {
   const sftSystem = "你是用户在 X 上的个人风格回复助手。用极简自然口语、空行短句无标点回复，避免AI套话。";
   const sftRecord = {
     id: newId,
-    category: isFlirt ? "flirt" : isFriend ? "friend" : "style",
+    category: isFlirt ? "flirt" : isFriend ? "friend" : isElder ? "elder" : "style",
     source: "x_style_reply",
     hasTweetContext: Boolean(cleanTweet),
     savedAt: new Date().toISOString(),

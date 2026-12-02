@@ -1,7 +1,7 @@
 (() => {
   const BAR_ATTR = "data-x-style-injected";
   const lastDraftByEditor = new WeakMap();
-  const VALID_ANGLES = ["flirt", "friend", "default", "add", "question", "sharp"];
+  const VALID_ANGLES = ["flirt", "friend", "elder", "default", "add", "question", "sharp"];
   let defaultAngle = "flirt";
   let defaultEmoji = true;
 
@@ -231,6 +231,7 @@
     [
       ["flirt", "暧昧"],
       ["friend", "交友"],
+      ["elder", "老一辈"],
       ["default", "随口"],
       ["add", "补充"],
       ["question", "提问"],

@@ -36,6 +36,15 @@
     "text": "就喜欢真诚交流的\n\n以后常来串门\n\n交个朋友哈 👀"
   },
   {
+    "id": "el_01",
+    "mode": "elder",
+    "audience": "public",
+    "intent": "x_elder_blessing",
+    "tags": ["老一辈", "平安", "身体", "早安"],
+    "context": "熬夜加班、太累、日常问候",
+    "text": "☀️ 岁月匆匆走 人间重晚晴\n\n不争朝夕 只盼平安顺意\n\n记得吃好睡好 开心比什么都重要\n\n早安吉祥 🌹🌹"
+  },
+  {
     "id": "tw_01",
     "mode": "twitter",
     "audience": "public",
