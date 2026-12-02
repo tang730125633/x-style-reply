@@ -237,7 +237,7 @@ async function handleGenerate(body) {
   if (examples.length === 0 && (isFlirt || isFriend || isElder)) {
     examples = await retrieveExamples(tweetText, "twitter", angle, 2);
   }
-  const maxLines = isElder ? 4 : 3;
+  const maxLines = isElder ? 2 : 3;
   // Pre-format retrieved examples into the EXACT blank-line no-punctuation style so instructions & examples align 100%
   const exampleBlock = examples
     .map((ex) => {
@@ -248,7 +248,7 @@ async function handleGenerate(body) {
 
   const emojiRule = withEmoji
     ? isElder
-      ? "- 必须带正宗老辈子三连表情组合（优先用 🙏🙏🙏、🌹🌹🌹、😊😊😊、👍👍👍、☀️☀️、🍵🌹、❤️❤️，越有中老年评论区那味越好）"
+      ? "- 只在最后一行末尾带 1 组老辈子表情（如 🌹🌹 或 🙏🙏🙏 或 👍👍👍 或 🍵🌹，严禁堆砌多组不同表情）"
       : isFlirt
         ? "- 最多在最后一行末尾顺手带 1 个俏皮表情（只允许 😏 😉 👀 😂 🥹 🤭 之一），禁用油腻爱心刷屏和 👏🎉✨🚀"
         : isFriend
@@ -258,10 +258,10 @@ async function handleGenerate(body) {
 
   const angleExtraRules = isElder
     ? [
-        "- **正宗「模仿老辈子」评论区神评（2 选 1，挑最贴合原帖的一路）**：",
-        "  1. **大叔大姨反差神评流**：称呼对方“友友 / 小神兽 / 优秀帅气的你”，带入“刚喂完猪 / 刚放完牛 / 刚体检完 / 正准备睡觉就刷到友友作品了”、“友友在哪里发财”、“吓姨一跳原来在玩抽象”、“少玩点手机”、“生活费够花不 够花给姨拿点”、“作品优秀 高质 美美哒”等经典老辈子热梗",
-        "  2. **家族群早安祝福流**：紧扣原帖慈祥叮嘱“记得吃好睡好 / 身体无恙最要紧”，接“岁月匆匆 / 平安顺意 / 笑口常开好运自然来 / 早安吉祥”",
-        "- 拆成 2～4 行短句，每行之间空一行，不用任何标点符号，反差喜剧效果越强越好",
+        "- **短促老辈子神评（只挑 1 个梗点到为止，绝不贪多堆砌）**：",
+        "  - 要么一句大叔大姨反差神评（如“刚喂完猪就刷到友友了 / 最近在哪发财呢 🙏🙏🙏”或“吓姨一跳原来在玩抽象 / 小神兽真会玩 😊😊”）",
+        "  - 要么一句简短长辈祝福（如“别太辛苦记得吃好睡好 / 平安顺意 🌹🌹”）",
+        "- 严禁把多个梗全塞进一条里，只写 2 行短句、总字数 10～24 字，每行空一行，不用任何标点",
       ]
     : isFlirt
       ? [
@@ -279,17 +279,14 @@ async function handleGenerate(body) {
 
   const systemPrompt = isElder
     ? [
-        "你是微信长辈群/中老年朋友圈风格的祝福回复助手。只输出最终可直接发送的正文，不加任何解释或引号。",
+        "你是抖音/微信评论区「模仿老辈子」极短神评助手。只输出最终可直接发送的正文，不加任何解释或引号。",
         "",
         "硬性要求：",
-        "- 总共写 3～4 行短句，每行之间空一行，不用任何标点符号（无逗号句号叹号）",
-        "- 整体约 30～55 字，温暖慈祥、接地气又自带长辈问候反差萌",
+        "- **必须极短**：只写 2 行短句（总共 10～24 个字），每行之间空一行，不用任何标点符号",
         ...angleExtraRules,
         emojiRule,
         "",
-        `本次角度：${ANGLE_HINTS[angle]}`,
-        "",
-        "正宗老一辈祝福范例（学习这种慈祥问候与吉祥落款）：",
+        "参考范例（只学老辈子神态，必须比范例更简短干脆）：",
         exampleBlock,
       ].join("\n")
     : [
@@ -322,7 +319,7 @@ async function handleGenerate(body) {
       { role: "user", content: userPrompt },
     ],
     temperature: avoidPrevious ? 0.9 : 0.75,
-    max_tokens: isElder ? 130 : 72,
+    max_tokens: isElder ? 56 : 72,
   };
   if (DISABLE_REASONING) reqPayload.reasoning_effort = "none";
 
